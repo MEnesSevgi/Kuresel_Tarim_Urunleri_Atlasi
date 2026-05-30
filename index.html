@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Küresel Tarım Ürünleri Köken Atlası (50 Temel Gıda)</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Küresel Tarım Ürünleri & Köken Atlası</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Plus+Jakarta+Sans:wght@300;500;700&display=swap');
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0a0705;
+        }
+        .gis-panel {
+            background: rgba(18, 13, 10, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(245, 158, 11, 0.15);
+        }
+        .digital-clock {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* CBS Gece Modu Filtresi (Sıcak Tarım ve Amber Tonlarına Uygun Ayarlandı) */
+        .leaflet-container {
+            background: #0f0b08 !important;
+        }
+        .custom-gis-map .leaflet-tile {
+            filter: invert(100%) hue-rotate(20deg) saturate(70%) brightness(35%) contrast(95%);
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(18, 13, 10, 0.95) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            backdrop-filter: blur(8px);
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #0a0705; }
+        ::-webkit-scrollbar-thumb { background: #291e14; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
+
+        #live-time-panel, #wiki-panel {
+            position: relative;
+        }
+    </style>
+</head>
+<body class="text-slate-200 h-screen flex flex-col justify-between overflow-hidden">
+
+    <header class="w-full px-6 py-3 flex justify-between items-center border-b border-orange-950/40 gis-panel z-50">
+        <div class="flex items-center space-x-3">
+            <div class="h-3 w-3 bg-amber-500 rounded-full animate-pulse shadow-[0_0_10px_#f59e0b]"></div>
+            <h1 class="text-md font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 digital-clock">
+                Küresel Tarım Ürünleri Köken Atlası (50 Temel Gıda)
+            </h1>
+        </div>
+        <div class="text-xs text-slate-400 flex items-center space-x-4 font-mono">
+            <div> <span id="system-time" class="text-amber-400 digital-clock">00:00:00</span></div>
+        </div>
+    </header>
+
+    <main class="flex-1 w-full flex flex-col md:flex-row items-stretch overflow-hidden">
+        
+        <section id="sidebar" class="w-full h-1/2 md:h-full md:w-1/2 border-b md:border-b-0 md:border-r border-orange-950/30 p-4 flex flex-col justify-between gap-4 overflow-y-auto z-40 bg-[#0e0a07]">
+            <div>
+                <h2 class="text-sm font-bold tracking-widest text-slate-400 uppercase mb-3 flex items-center gap-2">
+                    <span>🌾</span> KÖKEN VE ÇEŞİTLİLİK MERKEZLERİ
+                </h2>
+                
+                <div class="flex gap-2 overflow-x-auto pb-2 mb-3 whitespace-nowrap" style="scrollbar-width: none;">
+                    <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer transition-all tag-btn active-tag" onclick="filterCategory('all', this)">Tüm Ürünler</button>
+                    <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('meyve', this)">Meyveler</button>
+                    <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('sebze', this)">Sebzeler & Yumrular</button>
+                    <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('tahil', this)">Baklagiller & Tahıllar</button>
+                </div>
+
+                <select id="sehirSelect" onchange="sehirSecildi(this.value)" class="w-full p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-sm text-slate-200 outline-none focus:border-amber-500 transition-all mb-4">
+                    <option value="">Bir tarım ürünü veya anavatan seçin...</option>
+                </select>
+
+                <div id="live-time-panel" class="w-full max-w-full p-4 rounded-xl bg-amber-950/20 border border-amber-500/20 mb-4 hidden" style="min-width: unset; width: 100%;">
+                    <div class="text-[10px] tracking-widest text-amber-400 font-bold uppercase mb-1"></div>
+                    <div class="flex justify-between items-center">
+                        <span id="selected-zone-name" class="text-sm font-bold text-slate-100">Ürün Adı</span>
+                        <span id="selected-zone-clock" class="digital-clock text-xs font-bold text-amber-400 uppercase tracking-wider"></span>
+                    </div>
+                    <div class="text-[10px] mt-2 pt-2 border-t border-orange-950/50 text-slate-400 flex flex-col gap-1">
+                        <div class="flex justify-between"><span>Bilimsel Adı:</span> <b id="selected-zone-string" class="font-mono text-slate-300 italic">--</b></div>
+                        <div class="flex justify-between"><span>Coğrafi Koordinat:</span> <b id="selected-zone-coords" class="font-mono text-slate-300">--</b></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="wiki-panel" class="w-full flex-1 border-t border-orange-950/30 pt-3 overflow-y-auto text-xs line-height-relaxed text-slate-400" style="min-width: unset; width: 100%;">
+                <p class="italic text-slate-600">Haritadan bir köken pini seçin veya yukarıdaki listeden bir tarım ürünü arayın. Vavilov çeşitlilik merkezleri ve evcilleştirme tarihçesi burada listelenecektir.</p>
+            </div>
+        </section>
+
+        <section class="w-full h-1/2 md:h-full md:w-1/2 flex flex-col relative">
+            <div id="map" class="w-full h-full custom-gis-map"></div>
+        </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // MASTER TARIM ÜRÜNLERİ VERİTABANI - TAM 50 COĞRAFİ NOKTA VE KÖKEN ALANI
+        const merkezler = [
+         // SEBZELER & YUMLULAR ("sebze") - #ef4444
+{ id: 1, name: "Domates", wikiQuery: "Domates", region: "Meksika (Mezoamerika Merkezi)", lat: 19.4326, lng: -99.1332, color: "#ef4444", category: "sebze", zone: "Solanum lycopersicum" },
+{ id: 2, name: "Patates", wikiQuery: "Patates", region: "Titicaca Gölü, Peru (And Merkezi)", lat: -15.8402, lng: -69.3845, color: "#ef4444", category: "sebze", zone: "Solanum tuberosum" },
+{ id: 3, name: "Biber", wikiQuery: "Biber", region: "Meksika", lat: 23.6345, lng: -102.5528, color: "#ef4444", category: "sebze", zone: "Capsicum annuum" },
+{ id: 4, name: "Patlıcan", wikiQuery: "Patlıcan", region: "Hindistan (Hint-Malaya Merkezi)", lat: 22.5726, lng: 88.3639, color: "#ef4444", category: "sebze", zone: "Solanum melongena" },
+{ id: 5, name: "Havuç", wikiQuery: "Havuç", region: "Afganistan (Orta Asya Merkezi)", lat: 34.5553, lng: 69.1771, color: "#ef4444", category: "sebze", zone: "Daucus carota" },
+{ id: 6, name: "Lahana", wikiQuery: "Lahana", region: "Akdeniz Kıyıları", lat: 38.9637, lng: 35.2433, color: "#ef4444", category: "sebze", zone: "Brassica oleracea" },
+{ id: 7, name: "Soğan", wikiQuery: "Soğan", region: "Orta Asya / İran", lat: 32.4279, lng: 53.6880, color: "#ef4444", category: "sebze", zone: "Allium cepa" },
+{ id: 8, name: "Sarımsak", wikiQuery: "Sarımsak", region: "Tian Shan Dağları, Kırgızistan", lat: 41.2044, lng: 74.7661, color: "#ef4444", category: "sebze", zone: "Allium sativum" },
+{ id: 9, name: "Salatalık", wikiQuery: "Salatalık", region: "Himalaya Etekleri, Hindistan", lat: 28.5983, lng: 83.9310, color: "#ef4444", category: "sebze", zone: "Cucumis sativus" },
+{ id: 10, name: "Kabak", wikiQuery: "Kabak", region: "Oaxaca Vadisi, Meksika", lat: 17.0732, lng: -96.7266, color: "#ef4444", category: "sebze", zone: "Cucurbita pepo" },
+{ id: 11, name: "Ispanak", wikiQuery: "Ispanak", region: "Antik Pers (İran)", lat: 35.6892, lng: 51.3890, color: "#ef4444", category: "sebze", zone: "Spinacia oleracea" },
+{ id: 12, name: "Kuşkonmaz", wikiQuery: "Kuşkonmaz", region: "Doğu Akdeniz Havzası", lat: 34.5199, lng: 35.8428, color: "#ef4444", category: "sebze", zone: "Asparagus officinalis" },
+{ id: 13, name: "Kereviz", wikiQuery: "Kereviz", region: "Batı Akdeniz", lat: 40.4637, lng: -3.7492, color: "#ef4444", category: "sebze", zone: "Apium graveolens" },
+{ id: 14, name: "Pırasa", wikiQuery: "Pırasa", region: "Yakın Doğu", lat: 32.0608, lng: 34.7818, color: "#ef4444", category: "sebze", zone: "Allium ampeloprasum" },
+{ id: 15, name: "Enginar", wikiQuery: "Enginar", region: "Kuzey Afrika / Sicilya", lat: 37.5990, lng: 14.0154, color: "#ef4444", category: "sebze", zone: "Cynara cardunculus" },
+{ id: 16, name: "Tatlı Patates", wikiQuery: "Tatlı_patates", region: "Yucatan Yarımadası, Meksika", lat: 20.6534, lng: -88.9213, color: "#ef4444", category: "sebze", zone: "Ipomoea batatas" },
+{ id: 17, name: "Mantar (Kültür)", wikiQuery: "Agaricus_bisporus", region: "Paris, Fransa (İlk Kültür Alanı)", lat: 48.8566, lng: 2.3522, color: "#ef4444", category: "sebze", zone: "Agaricus bisporus" },
+{ id: 18, name: "Turp", wikiQuery: "Turp", region: "Güneydoğu Asya / Çin", lat: 35.8617, lng: 104.1954, color: "#ef4444", category: "sebze", zone: "Raphanus sativus" },
+{ id: 19, name: "Bamya", wikiQuery: "Bamya", region: "Etiyopya (Abisinya Merkezi)", lat: 9.1450, lng: 40.4897, color: "#ef4444", category: "sebze", zone: "Abelmoschus esculentus" },
+
+// MEYVELER ("meyve") - #06b6d4
+{ id: 20, name: "Elma", wikiQuery: "Elma", region: "Almatı, Kazakistan (Yabani Köken)", lat: 43.2220, lng: 76.8512, color: "#06b6d4", category: "meyve", zone: "Malus domestica" },
+{ id: 21, name: "Muz", wikiQuery: "Muz", region: "Papua Yeni Gine / Malezya", lat: -6.3149, lng: 143.9555, color: "#06b6d4", category: "meyve", zone: "Musa acuminata" },
+{ id: 22, name: "Portakal", wikiQuery: "Portakal_(meyve)", region: "Güney Çin", lat: 23.1291, lng: 113.2644, color: "#06b6d4", category: "meyve", zone: "Citrus × sinensis" },
+{ id: 23, name: "Limon", wikiQuery: "Limon", region: "Asam, Kuzeydoğu Hindistan", lat: 26.1445, lng: 91.7362, color: "#06b6d4", category: "meyve", zone: "Citrus limon" },
+{ id: 24, name: "Karpuz", wikiQuery: "Karpuz", region: "Kordofan, Sudan (Orta/Doğu Afrika)", lat: 15.7861, lng: 30.1707, color: "#06b6d4", category: "meyve", zone: "Citrullus lanatus" },
+{ id: 25, name: "Kavun", wikiQuery: "Kavun", region: "İran ve Orta Asya", lat: 34.6416, lng: 50.8764, color: "#06b6d4", category: "meyve", zone: "Cucumis melo" },
+{ id: 26, name: "Üzüm", wikiQuery: "Üzüm", region: "Güney Kafkasya / Anadolu", lat: 41.7151, lng: 44.8271, color: "#06b6d4", category: "meyve", zone: "Vitis vinifera" },
+{ id: 27, name: "Zeytin", wikiQuery: "Zeytin", region: "Gaziantep / Hatay / Levant", lat: 37.0662, lng: 37.3833, color: "#06b6d4", category: "meyve", zone: "Olea europaea" },
+{ id: 28, name: "İncir", wikiQuery: "İncir", region: "Ege / Batı Asya", lat: 37.8560, lng: 27.8416, color: "#06b6d4", category: "meyve", zone: "Ficus carica" },
+{ id: 29, name: "Şeftali", wikiQuery: "Şeftali", region: "Yangtze Nehri, Çin", lat: 31.2304, lng: 121.4737, color: "#06b6d4", category: "meyve", zone: "Prunus persica" },
+{ id: 30, name: "Kayısı", wikiQuery: "Kayısı", region: "Orta Asya, Batı Çin ve Türkistan", lat: 41.8101, lng: 85.4571, color: "#06b6d4", category: "meyve", zone: "Prunus armeniaca" },
+{ id: 31, name: "Kiraz", wikiQuery: "Kiraz", region: "Giresun (Kerasus) / Kuzey Anadolu", lat: 40.9175, lng: 38.3884, color: "#06b6d4", category: "meyve", zone: "Prunus avium" },
+{ id: 32, name: "Nar", wikiQuery: "Nar", region: "İran / Kuzey Hindistan", lat: 32.1656, lng: 54.3415, color: "#06b6d4", category: "meyve", zone: "Punica granatum" },
+{ id: 33, name: "Ananas", wikiQuery: "Ananas", region: "Parana Nehri Havzası (Brezilya)", lat: -22.9068, lng: -47.0599, color: "#06b6d4", category: "meyve", zone: "Ananas comosus" },
+{ id: 34, name: "Avokado", wikiQuery: "Avokado", region: "Puebla, Meksika", lat: 19.0414, lng: -98.2063, color: "#06b6d4", category: "meyve", zone: "Persea americana" },
+{ id: 35, name: "Çilek", wikiQuery: "Çilek", region: "Şili (Yabani Fragaria chiloensis)", lat: -33.4489, lng: -70.6693, color: "#06b6d4", category: "meyve", zone: "Fragaria × ananassa" },
+{ id: 36, name: "Mango", wikiQuery: "Mango", region: "Ganj Deltası, Hindistan / Bangladeş", lat: 23.8103, lng: 90.4125, color: "#06b6d4", category: "meyve", zone: "Mangifera indica" },
+{ id: 37, name: "Kivi", wikiQuery: "Kivi (bitki)", region: "Chang Jiang Vadisi, Çin", lat: 30.5928, lng: 114.3055, color: "#06b6d4", category: "meyve", zone: "Actinidia deliciosa" },
+
+// BAKLAGİLLER & TAHILLAR ("tahil") - #10b981
+{ id: 38, name: "Buğday", wikiQuery: "Buyğday", region: "Göbeklitepe / Karacadağ, Türkiye", lat: 37.7180, lng: 39.1415, color: "#10b981", category: "tahil", zone: "Triticum aestivum" },
+{ id: 39, name: "Mısır", wikiQuery: "Mısır_(bitki)", region: "Balsas Vadisi, Meksika", lat: 18.3479, lng: -100.1242, color: "#10b981", category: "tahil", zone: "Zea mays" },
+{ id: 40, name: "Pirinç", wikiQuery: "Pirinç", region: "İnci Nehri Vadisi, Çin", lat: 22.9511, lng: 113.2500, color: "#10b981", category: "tahil", zone: "Oryza sativa" },
+{ id: 41, name: "Mercimek", wikiQuery: "Mercimek", region: "Bereketli Hilal / Güneydoğu Anadolu", lat: 36.9167, lng: 40.5000, color: "#10b981", category: "tahil", zone: "Lens culinaris" },
+{ id: 42, name: "Nohut", wikiQuery: "Nohut", region: "Güneydoğu Anadolu / Levant", lat: 37.9158, lng: 40.2189, color: "#10b981", category: "tahil", zone: "Cicer arietinum" },
+{ id: 43, name: "Soya Fasulyesi", wikiQuery: "Soya", region: "Kuzeydoğu Çin (Mançurya)", lat: 43.8374, lng: 125.3245, color: "#10b981", category: "tahil", zone: "Glycine max" },
+{ id: 44, name: "Arpa", wikiQuery: "Arpa", region: "Şeria Nehri Vadisi, Yakın Doğu", lat: 31.9522, lng: 35.5397, color: "#10b981", category: "tahil", zone: "Hordeum vulgare" },
+{ id: 45, name: "Yulaf", wikiQuery: "Yulaf", region: "Anadolu / Avrupa (Yabani ot kökenli)", lat: 41.0082, lng: 28.9784, color: "#10b981", category: "tahil", zone: "Avena sativa" },
+{ id: 46, name: "Yer Fıstığı", wikiQuery: "Yer_fıstığı", region: "Gran Chaco, Bolivya", lat: -18.5000, lng: -62.5000, color: "#10b981", category: "tahil", zone: "Arachis hypogaea" },
+{ id: 47, name: "Kinoa", wikiQuery: "Kinoa", region: "Altiplano, Peru / Bolivya", lat: -16.5000, lng: -68.1500, color: "#10b981", category: "tahil", zone: "Chenopodium quinoa" },
+{ id: 48, name: "Kahve", wikiQuery: "Kahve", region: "Kaffa, Etiyopya", lat: 7.3000, lng: 36.3000, color: "#10b981", category: "tahil", zone: "Coffea arabica" },
+{ id: 49, name: "Kakao", wikiQuery: "Kakao", region: "Yukarı Amazon Havzası (Ekvador)", lat: -1.0000, lng: -78.0000, color: "#10b981", category: "tahil", zone: "Theobroma cacao" },
+{ id: 50, name: "Ayçiçeği", wikiQuery: "Ayçiçeği", region: "Kuzey Amerika / Meksika", lat: 35.6511, lng: -97.4336, color: "#10b981", category: "tahil", zone: "Helianthus annuus" }
+        ];
+
+        let harita;
+        let markerlar = [];
+        let aktifSeciliMerkez = null;
+        const systemTimeEl = document.getElementById('system-time');
+
+        // === HARİTA VE CBS KURULUMU ===
+        function haritayiKur() {
+            harita = L.map('map', { zoomControl: false }).setView([15.0, 10.0], 2);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap Küresel Tarım CBS Katmanı'
+            }).addTo(harita);
+
+            L.control.zoom({ position: 'topright' }).addTo(harita);
+
+            pinleriOlustur();
+            selectListesiniDoldur('all');
+
+            setInterval(zamanMotoru, 1000);
+            zamanMotoru();
+        }
+
+        // === CBS NEON PINLERİNİN OLUŞTURULMASI ===
+        function pinleriOlustur() {
+            markerlar.forEach(m => harita.removeLayer(m));
+            markerlar = [];
+
+            merkezler.forEach(merkez => {
+                const neonIcon = L.divIcon({
+                    className: 'custom-neon-pin',
+                    html: `
+                        <div class="relative w-4 h-4">
+                            <div class="absolute inset-0 rounded-full animate-ping opacity-60" style="background-color: ${merkez.color};"></div>
+                            <div class="absolute w-3 h-3 m-0.5 rounded-full border border-white shadow-md transition-transform duration-300 hover:scale-150" style="background-color: ${merkez.color};"></div>
+                        </div>
+                    `,
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+
+                const marker = L.marker([merkez.lat, merkez.lng], { icon: neonIcon }).addTo(harita);
+                marker.bindPopup(`<b class="text-amber-400 text-sm">${merkez.name}</b><br><span class="text-xs text-slate-300">Köken: ${merkez.region}</span>`);
+                
+                marker.merkezData = merkez;
+                
+                marker.on('click', () => {
+                    document.getElementById('sehirSelect').value = merkez.id;
+                    merkezOdakla(merkez);
+                });
+
+                markerlar.push(marker);
+            });
+        }
+
+        // === ZAMAN MOTORU ===
+        function zamanMotoru() {
+            const globalNow = new Date();
+            systemTimeEl.textContent = globalNow.toLocaleTimeString('tr-TR');
+        }
+
+        // === SEÇİM VE CBS KONTROLLERİ ===
+        function merkezOdakla(merkez) {
+            aktifSeciliMerkez = merkez;
+            
+            document.getElementById('live-time-panel').classList.remove('hidden');
+            document.getElementById('selected-zone-name').textContent = merkez.name;
+            document.getElementById('selected-zone-string').textContent = merkez.zone;
+            document.getElementById('selected-zone-coords').textContent = `${merkez.lat.toFixed(4)}, ${merkez.lng.toFixed(4)}`;
+
+            wikiVerisiGetir(merkez.wikiQuery, merkez.name, merkez.region);
+        }
+
+        function sehirSecildi(id) {
+            if (!id) return;
+            const secilen = merkezler.find(m => m.id == id);
+            if (secilen) {
+                harita.setView([secilen.lat, secilen.lng], 5);
+                const marker = markerlar.find(m => m.merkezData.id == id);
+                if (marker) marker.openPopup();
+                merkezOdakla(secilen);
+            }
+        }
+
+        function selectListesiniDoldur(kategori) {
+            const selectEl = document.getElementById('sehirSelect');
+            selectEl.innerHTML = '<option value="">Bir tarım ürünü veya anavatan seçin...</option>';
+            
+            const siraliMerkezler = [...merkezler].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+
+            siraliMerkezler.forEach(m => {
+                if (kategori === 'all' || m.category === kategori) {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = `${m.name} (${m.region})`;
+                    selectEl.appendChild(opt);
+                }
+            });
+        }
+
+        // === FILTRELEME MOTORU ===
+        function filterCategory(cat, element) {
+            document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('bg-amber-500/20', 'text-amber-300', 'border-amber-500/30', 'active-tag'));
+            element.classList.add('bg-amber-500/20', 'text-amber-300', 'border-amber-500/30', 'active-tag');
+
+            selectListesiniDoldur(cat);
+
+            markerlar.forEach(m => {
+                if (cat === 'all' || m.merkezData.category === cat) {
+                    harita.addLayer(m);
+                } else {
+                    harita.removeLayer(m);
+                }
+            });
+            harita.setView([15.0, 10.0], 2);
+        }
+
+        // === WIKIPEDIA API ENTEGRASYONU ===
+        function wikiVerisiGetir(query, name, region) {
+            const panel = document.getElementById('wiki-panel');
+            panel.innerHTML = `<p class="italic text-amber-400 animate-pulse">Evcilleştirme ve Tarihçe Verileri Alınıyor...</p>`;
+            
+            const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+            fetch(url)
+                .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+                .then(data => {
+                    panel.innerHTML = `
+                        <h3 class="text-sm font-bold text-slate-100 mb-1">${name}</h3>
+                        <span class="text-xs text-amber-400 block mb-2">Makro Gen Merkezi: ${region}</span>
+                        <p class="text-slate-400 leading-relaxed">${data.extract || 'Tarımsal tarihçe detayı bulunamadı.'}</p>
+                        ${data.thumbnail ? `<img src="${data.thumbnail.source}" class="w-full rounded-lg mt-3 border border-slate-800 shadow-md max-h-64 object-cover"/>` : ''}
+                        <a href="${data.content_urls.desktop.page}" target="_blank" class="inline-block mt-3 text-amber-400 font-bold hover:underline">Tarım Arkeolojisi Detayları (Wikipedia) →</a>
+                    `;
+                })
+                .catch(() => {
+                    panel.innerHTML = `
+                        <h3 class="text-sm font-bold text-slate-100 mb-1">${name}</h3>
+                        <span class="text-xs text-slate-500 block mb-2">Köken Alanı: ${region}</span>
+                        <p class="text-slate-400">Ürünün coğrafi gen merkezi doğrulandı fakat Wikipedia üzerinde özet kayıt şu anda çekilemedi.</p>
+                    `;
+                });
+        }
+
+        window.onload = haritayiKur;
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
